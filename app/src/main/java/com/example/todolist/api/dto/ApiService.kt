@@ -14,5 +14,5 @@ interface ApiService {
 
     // Enviar datos (POST)
     @POST("users")
-    suspend fun createUser(@Body user: createUser): Response<User>
+    suspend fun createUser(@Body user: CreateUser): Response<User>
 }
