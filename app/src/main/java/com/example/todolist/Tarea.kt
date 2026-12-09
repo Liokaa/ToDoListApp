@@ -14,5 +14,6 @@ data class Tarea(
     val estado: String = "PENDIENTE",
     val completada: Boolean = false,
     val enPapelera: Boolean = false,
-    val recordatorioMillis: Long = 0L // Timestamp personalizado o 0 para automático (1 día antes)
+    val recordatorioMillis: Long = 0L, // Timestamp personalizado o 0 para automático (1 día antes)
+    val apiId: String? = null // ID de la tarea asignado por la API
 )

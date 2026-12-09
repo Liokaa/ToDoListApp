@@ -135,16 +135,39 @@ class InterfazLogin : AppCompatActivity(), SensorEventListener {
 
             lifecycleScope.launch(Dispatchers.IO) {
                 val usuarioEncontrado = db.usuarioDao().login(userOrEmail, pass)
-                withContext(Dispatchers.Main) {
-                    if (usuarioEncontrado != null) {
-                        // 💾 GUARDAR LA SESIÓN DEL USUARIO QUE ACABA DE INGRESAR
-                        prefs.edit().putInt("ID_USUARIO_LOGUEADO", usuarioEncontrado.id).apply()
+                if (usuarioEncontrado != null) {
+                    // Intentar sincronizar API_USER_ID buscando en la lista de usuarios de la API si no existe
+                    var apiUserId = prefs.getString("API_USER_ID", null)
+                    if (apiUserId == null) {
+                        try {
+                            val usersResponse = com.example.todolist.api.dto.RetrofitClient.api.getUsers()
+                            if (usersResponse.isSuccessful) {
+                                val apiUser = usersResponse.body()?.find {
+                                    it.email.equals(usuarioEncontrado.correo, ignoreCase = true) ||
+                                            it.name.equals(usuarioEncontrado.usuario, ignoreCase = true)
+                                }
+                                apiUserId = apiUser?.id
+                            }
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    }
 
+                    // 💾 GUARDAR LA SESIÓN DEL USUARIO Y SU API_USER_ID
+                    val editor = prefs.edit().putInt("ID_USUARIO_LOGUEADO", usuarioEncontrado.id)
+                    if (apiUserId != null) {
+                        editor.putString("API_USER_ID", apiUserId)
+                    }
+                    editor.apply()
+
+                    withContext(Dispatchers.Main) {
                         Toast.makeText(this@InterfazLogin, "¡Bienvenido ${usuarioEncontrado.usuario}!", Toast.LENGTH_SHORT).show()
                         val intent = Intent(this@InterfazLogin, InterfazLista::class.java)
                         startActivity(intent)
                         finish()
-                    } else {
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
                         Toast.makeText(this@InterfazLogin, "Usuario o contraseña incorrectos", Toast.LENGTH_SHORT).show()
                     }
                 }

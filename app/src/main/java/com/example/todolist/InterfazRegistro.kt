@@ -66,9 +66,12 @@ class InterfazRegistro : AppCompatActivity() {
                         )
                         val idGenerado = db.usuarioDao().registrarUsuario(nuevoUsuarioLocal).toInt()
 
-                        // 4. Guardar la sesión localmente
+                        // 4. Guardar la sesión localmente y el ID asignado por la API
                         val prefs = getSharedPreferences("MiSesionApp", Context.MODE_PRIVATE)
-                        prefs.edit().putInt("ID_USUARIO_LOGUEADO", idGenerado).apply()
+                        prefs.edit()
+                            .putInt("ID_USUARIO_LOGUEADO", idGenerado)
+                            .putString("API_USER_ID", usuarioCreadoApi?.id)
+                            .apply()
 
                         withContext(Dispatchers.Main) {
                             Toast.makeText(

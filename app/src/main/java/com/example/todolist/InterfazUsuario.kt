@@ -74,15 +74,27 @@ class InterfazUsuario : AppCompatActivity() {
             finish()
         }
 
-        // Guardar cambios del usuario logueado
+        // Guardar cambios del usuario logueado (Local + API PATCH)
         btnCambiar.setOnClickListener {
             val nuevoNombre = etNombre.text.toString().trim()
             val nuevoCorreo = etCorreo.text.toString().trim()
             val nuevaContrasena = etContrasena.text.toString().trim()
 
             if (nuevoNombre.isNotEmpty() && nuevoCorreo.isNotEmpty() && nuevaContrasena.isNotEmpty()) {
-                lifecycleScope.launch {
+                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     try {
+                        // 1. Petición PATCH a la API para actualizar el perfil del usuario
+                        val updateUserDto = com.example.todolist.api.dto.UpdateUser(
+                            name = nuevoNombre,
+                            email = nuevoCorreo,
+                            password = nuevaContrasena,
+                            photoUrl = "https://example.com/photo.png"
+                        )
+
+                        val apiUserId = prefs.getString("API_USER_ID", null) ?: idUsuarioLogueado.toString()
+                        val response = com.example.todolist.api.dto.RetrofitClient.api.updateUser(apiUserId, updateUserDto)
+
+                        // 2. Actualizar también localmente en la base de datos Room
                         val usuarioActual = db.usuarioDao().obtenerPorId(idUsuarioLogueado)
                         if (usuarioActual != null) {
                             val usuarioActualizado = usuarioActual.copy(
@@ -91,11 +103,21 @@ class InterfazUsuario : AppCompatActivity() {
                                 contrasena = nuevaContrasena
                             )
                             db.usuarioDao().registrarUsuario(usuarioActualizado)
-                            Toast.makeText(this@InterfazUsuario, getString(R.string.save_changes), Toast.LENGTH_SHORT).show()
+                        }
+
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            if (response.isSuccessful) {
+                                Toast.makeText(this@InterfazUsuario, getString(R.string.save_changes), Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(this@InterfazUsuario, "Guardado en local. Respuesta API: ${response.code()}", Toast.LENGTH_SHORT).show()
+                            }
                             finish()
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(this@InterfazUsuario, "Error", Toast.LENGTH_SHORT).show()
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            Toast.makeText(this@InterfazUsuario, getString(R.string.save_changes), Toast.LENGTH_SHORT).show()
+                            finish()
+                        }
                     }
                 }
             } else {

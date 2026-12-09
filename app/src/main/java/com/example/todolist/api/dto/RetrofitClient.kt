@@ -5,7 +5,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
     // La BASE_URL debe apuntar al dominio raíz de la API y terminar con '/'
-    private const val BASE_URL = "http://192.168.0.100:3000/"
+    private const val BASE_URL = "http://192.168.3.209:3000/"
 
     val api: ApiService by lazy {
         Retrofit.Builder()
