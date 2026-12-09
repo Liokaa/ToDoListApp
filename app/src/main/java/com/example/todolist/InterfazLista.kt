@@ -31,7 +31,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.navigation.NavigationView
+import com.example.todolist.api.dto.CreateTask
+import com.example.todolist.api.dto.RetrofitClient
+import com.example.todolist.api.dto.UpdateTask
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 class InterfazLista : AppCompatActivity() {
@@ -160,19 +165,46 @@ class InterfazLista : AppCompatActivity() {
     }
 
     private fun actualizarTareaEnRoom(tarea: Tarea) {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             db.tareaDao().actualizarTarea(tarea)
-            cargarTareas()
+
+            // Actualizar estado en la API mediante PATCH
+            try {
+                val targetApiId = tarea.apiId ?: tarea.id.toString()
+                val updateTaskDto = UpdateTask(
+                    title = tarea.titulo,
+                    description = tarea.descripcion,
+                    completed = tarea.completada
+                )
+                RetrofitClient.api.updateTask(targetApiId, updateTaskDto)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+
+            withContext(Dispatchers.Main) {
+                cargarTareas()
+            }
         }
     }
 
     private fun moverAPapelera(tarea: Tarea) {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val tareaEnPapelera = tarea.copy(enPapelera = true)
             db.tareaDao().actualizarTarea(tareaEnPapelera)
             NotificationScheduler.cancelarNotificacion(this@InterfazLista, tarea.id)
-            cargarTareas()
-            Toast.makeText(this@InterfazLista, getString(R.string.trash), Toast.LENGTH_SHORT).show()
+
+            // Eliminar de la API mediante DELETE al mover a la papelera
+            try {
+                val targetApiId = tarea.apiId ?: tarea.id.toString()
+                RetrofitClient.api.deleteTask(targetApiId)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+
+            withContext(Dispatchers.Main) {
+                cargarTareas()
+                Toast.makeText(this@InterfazLista, getString(R.string.trash), Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -310,19 +342,46 @@ class InterfazLista : AppCompatActivity() {
         }
 
         builder.setView(layout)
+        builder.setPositiveButton(getString(R.string.save), null)
+        builder.setNegativeButton(getString(R.string.cancel), null)
 
-        builder.setPositiveButton(getString(R.string.save)) { dialog, _ ->
+        val alertDialog = builder.create()
+        alertDialog.show()
+
+        // Sobrescribir el click listener del botón Positivo para evitar que el diálogo se cierre al haber un error
+        alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val titulo = inputTitulo.text.toString().trim()
             val descripcion = inputDescripcion.text.toString().trim()
             val categoriaElegida = spinnerCategoria.selectedItem?.toString() ?: "General"
             val estadoElegido = spinnerEstado.selectedItem?.toString() ?: "PENDIENTE"
+
+            if (titulo.isEmpty()) {
+                inputTitulo.error = getString(R.string.name_cannot_be_empty)
+                inputTitulo.requestFocus()
+                return@setOnClickListener
+            }
 
             if (fechaSeleccionada.isEmpty()) {
                 val cal = Calendar.getInstance()
                 fechaSeleccionada = String.format("%02d/%02d/%d", cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.YEAR))
             }
 
-            if (titulo.isNotEmpty()) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val tareasExistentes = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
+                val esDuplicado = if (tareaParaEditar == null) {
+                    tareasExistentes.any { it.titulo.equals(titulo, ignoreCase = true) }
+                } else {
+                    tareasExistentes.any { it.id != tareaParaEditar.id && it.titulo.equals(titulo, ignoreCase = true) }
+                }
+
+                if (esDuplicado) {
+                    withContext(Dispatchers.Main) {
+                        inputTitulo.error = getString(R.string.task_already_exists)
+                        inputTitulo.requestFocus()
+                    }
+                    return@launch
+                }
+
                 guardarTareaEnRoom(
                     tareaParaEditar = tareaParaEditar,
                     titulo = titulo,
@@ -332,14 +391,12 @@ class InterfazLista : AppCompatActivity() {
                     estado = estadoElegido,
                     recordatorioMillis = recordatorioCustomMillis
                 )
-            } else {
-                Toast.makeText(this, getString(R.string.name_cannot_be_empty), Toast.LENGTH_SHORT).show()
-            }
-            dialog.dismiss()
-        }
 
-        builder.setNegativeButton(getString(R.string.cancel)) { dialog, _ -> dialog.cancel() }
-        builder.show()
+                withContext(Dispatchers.Main) {
+                    alertDialog.dismiss()
+                }
+            }
+        }
     }
 
     private fun guardarTareaEnRoom(
@@ -351,10 +408,12 @@ class InterfazLista : AppCompatActivity() {
         estado: String,
         recordatorioMillis: Long
     ) {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val esCompletada = estado == "COMPLETADA"
                 val idTareaGuardada: Int
+                val prefs = getSharedPreferences("MiSesionApp", Context.MODE_PRIVATE)
+                val apiUserId = prefs.getString("API_USER_ID", null) ?: idUsuarioLogueado.toString()
 
                 if (tareaParaEditar == null) {
                     val nuevaTarea = Tarea(
@@ -370,7 +429,34 @@ class InterfazLista : AppCompatActivity() {
                         recordatorioMillis = recordatorioMillis
                     )
                     idTareaGuardada = db.tareaDao().insertarTarea(nuevaTarea).toInt()
-                    Toast.makeText(this@InterfazLista, getString(R.string.category_created, titulo), Toast.LENGTH_SHORT).show()
+
+                    // POST a la API para crear la tarea en el servidor
+                    try {
+                        val createTaskDto = CreateTask(
+                            title = titulo,
+                            description = descripcion,
+                            completed = esCompletada,
+                            userId = apiUserId
+                        )
+                        val response = RetrofitClient.api.createTask(createTaskDto)
+                        if (response.isSuccessful) {
+                            val apiTask = response.body()
+                            if (apiTask?.id != null) {
+                                val tareaConApiId = nuevaTarea.copy(id = idTareaGuardada, apiId = apiTask.id)
+                                db.tareaDao().actualizarTarea(tareaConApiId)
+                                android.util.Log.d("API_TASK", "Tarea creada exitosamente en API con ID: ${apiTask.id}")
+                            }
+                        } else {
+                            val errStr = response.errorBody()?.string()
+                            android.util.Log.e("API_ERROR", "Error al crear tarea en API: Código ${response.code()}, detalle: $errStr")
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("API_ERROR", "Excepción al crear tarea en API", e)
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@InterfazLista, getString(R.string.category_created, titulo), Toast.LENGTH_SHORT).show()
+                    }
                 } else {
                     val tareaActualizada = tareaParaEditar.copy(
                         titulo = titulo,
@@ -383,7 +469,23 @@ class InterfazLista : AppCompatActivity() {
                     )
                     db.tareaDao().actualizarTarea(tareaActualizada)
                     idTareaGuardada = tareaParaEditar.id
-                    Toast.makeText(this@InterfazLista, getString(R.string.category_updated), Toast.LENGTH_SHORT).show()
+
+                    // PATCH a la API para actualizar la tarea en el servidor
+                    try {
+                        val targetApiId = tareaParaEditar.apiId ?: tareaParaEditar.id.toString()
+                        val updateTaskDto = UpdateTask(
+                            title = titulo,
+                            description = descripcion,
+                            completed = esCompletada
+                        )
+                        RetrofitClient.api.updateTask(targetApiId, updateTaskDto)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@InterfazLista, getString(R.string.category_updated), Toast.LENGTH_SHORT).show()
+                    }
                 }
 
                 val millisProgramados = if (recordatorioMillis > 0L) {
@@ -402,9 +504,13 @@ class InterfazLista : AppCompatActivity() {
                     )
                 }
 
-                cargarTareas()
+                withContext(Dispatchers.Main) {
+                    cargarTareas()
+                }
             } catch (e: Exception) {
-                Toast.makeText(this@InterfazLista, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@InterfazLista, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }

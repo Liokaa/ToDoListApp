@@ -138,38 +138,51 @@ class InterfazCategoria : AppCompatActivity() {
             }
         }
 
-        AlertDialog.Builder(this)
+        val alertDialog = AlertDialog.Builder(this)
             .setView(dialogView)
-            .setPositiveButton(getString(R.string.save)) { dialog, _ ->
-                val nombre = etNombre.text.toString().trim()
-                val descripcion = etDescripcion.text.toString().trim()
+            .setPositiveButton(getString(R.string.save), null)
+            .setNegativeButton(getString(R.string.cancel), null)
+            .create()
 
-                if (nombre.isNotEmpty()) {
-                    lifecycleScope.launch {
-                        val existentes = db.categoriaDao().obtenerTodasDeUsuario(idUsuarioLogueado)
-                        val colorUsado = existentes.any { it.colorHex.equals(colorHexSeleccionado, ignoreCase = true) }
+        alertDialog.show()
 
-                        if (colorUsado) {
-                            Toast.makeText(this@InterfazCategoria, getString(R.string.color_already_used), Toast.LENGTH_LONG).show()
-                        } else {
-                            val nuevaCat = Categoria(
-                                usuarioId = idUsuarioLogueado,
-                                nombre = nombre,
-                                descripcion = descripcion,
-                                colorHex = colorHexSeleccionado
-                            )
-                            db.categoriaDao().insertar(nuevaCat)
-                            Toast.makeText(this@InterfazCategoria, getString(R.string.category_created, nombre), Toast.LENGTH_SHORT).show()
-                            cargarCategorias()
-                        }
-                    }
-                } else {
-                    Toast.makeText(this, getString(R.string.name_cannot_be_empty), Toast.LENGTH_SHORT).show()
-                }
-                dialog.dismiss()
+        alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val nombre = etNombre.text.toString().trim()
+            val descripcion = etDescripcion.text.toString().trim()
+
+            if (nombre.isEmpty()) {
+                etNombre.error = getString(R.string.name_cannot_be_empty)
+                etNombre.requestFocus()
+                return@setOnClickListener
             }
-            .setNegativeButton(getString(R.string.cancel)) { dialog, _ -> dialog.cancel() }
-            .show()
+
+            lifecycleScope.launch {
+                val existentes = db.categoriaDao().obtenerTodasDeUsuario(idUsuarioLogueado)
+                val nombreExiste = existentes.any { it.nombre.equals(nombre, ignoreCase = true) }
+                if (nombreExiste) {
+                    etNombre.error = getString(R.string.category_already_exists)
+                    etNombre.requestFocus()
+                    return@launch
+                }
+
+                val colorUsado = existentes.any { it.colorHex.equals(colorHexSeleccionado, ignoreCase = true) }
+                if (colorUsado) {
+                    Toast.makeText(this@InterfazCategoria, getString(R.string.color_already_used), Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+
+                val nuevaCat = Categoria(
+                    usuarioId = idUsuarioLogueado,
+                    nombre = nombre,
+                    descripcion = descripcion,
+                    colorHex = colorHexSeleccionado
+                )
+                db.categoriaDao().insertar(nuevaCat)
+                Toast.makeText(this@InterfazCategoria, getString(R.string.category_created, nombre), Toast.LENGTH_SHORT).show()
+                cargarCategorias()
+                alertDialog.dismiss()
+            }
+        }
     }
 
     private fun mostrarDialogoEditarCategoria(categoria: Categoria) {
@@ -195,38 +208,55 @@ class InterfazCategoria : AppCompatActivity() {
             }
         }
 
-        AlertDialog.Builder(this)
+        val alertDialog = AlertDialog.Builder(this)
             .setTitle(getString(R.string.edit_category_dialog_title))
             .setView(dialogView)
-            .setPositiveButton(getString(R.string.update_button)) { dialog, _ ->
-                val nuevoNombre = etNombre.text.toString().trim()
-                val nuevaDesc = etDescripcion.text.toString().trim()
-
-                if (nuevoNombre.isNotEmpty()) {
-                    lifecycleScope.launch {
-                        val existentes = db.categoriaDao().obtenerTodasDeUsuario(idUsuarioLogueado)
-                        val colorUsadoPorOtra = existentes.any {
-                            it.id != categoria.id && it.colorHex.equals(colorHexSeleccionado, ignoreCase = true)
-                        }
-
-                        if (colorUsadoPorOtra) {
-                            Toast.makeText(this@InterfazCategoria, getString(R.string.color_belongs_to_other), Toast.LENGTH_LONG).show()
-                        } else {
-                            val catActualizada = categoria.copy(
-                                nombre = nuevoNombre,
-                                descripcion = nuevaDesc,
-                                colorHex = colorHexSeleccionado
-                            )
-                            db.categoriaDao().actualizar(catActualizada)
-                            cargarCategorias()
-                            Toast.makeText(this@InterfazCategoria, getString(R.string.category_updated), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-                dialog.dismiss()
-            }
+            .setPositiveButton(getString(R.string.update_button), null)
             .setNegativeButton(getString(R.string.cancel), null)
-            .show()
+            .create()
+
+        alertDialog.show()
+
+        alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val nuevoNombre = etNombre.text.toString().trim()
+            val nuevaDesc = etDescripcion.text.toString().trim()
+
+            if (nuevoNombre.isEmpty()) {
+                etNombre.error = getString(R.string.name_cannot_be_empty)
+                etNombre.requestFocus()
+                return@setOnClickListener
+            }
+
+            lifecycleScope.launch {
+                val existentes = db.categoriaDao().obtenerTodasDeUsuario(idUsuarioLogueado)
+                val nombreExisteEnOtra = existentes.any {
+                    it.id != categoria.id && it.nombre.equals(nuevoNombre, ignoreCase = true)
+                }
+                if (nombreExisteEnOtra) {
+                    etNombre.error = getString(R.string.category_already_exists)
+                    etNombre.requestFocus()
+                    return@launch
+                }
+
+                val colorUsadoPorOtra = existentes.any {
+                    it.id != categoria.id && it.colorHex.equals(colorHexSeleccionado, ignoreCase = true)
+                }
+                if (colorUsadoPorOtra) {
+                    Toast.makeText(this@InterfazCategoria, getString(R.string.color_belongs_to_other), Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+
+                val catActualizada = categoria.copy(
+                    nombre = nuevoNombre,
+                    descripcion = nuevaDesc,
+                    colorHex = colorHexSeleccionado
+                )
+                db.categoriaDao().actualizar(catActualizada)
+                cargarCategorias()
+                Toast.makeText(this@InterfazCategoria, getString(R.string.category_updated), Toast.LENGTH_SHORT).show()
+                alertDialog.dismiss()
+            }
+        }
     }
 
     private fun confirmarEliminarCategoria(categoria: Categoria) {

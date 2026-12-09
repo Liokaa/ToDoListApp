@@ -152,10 +152,21 @@ class InterfazPapelera : AppCompatActivity() {
             .setTitle(getString(R.string.delete_permanent_title))
             .setMessage(getString(R.string.delete_permanent_msg, tarea.titulo))
             .setPositiveButton(getString(R.string.delete)) { _, _ ->
-                lifecycleScope.launch {
+                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     db.tareaDao().eliminarDefinitivo(tarea)
-                    cargarTareasPapelera()
-                    Toast.makeText(this@InterfazPapelera, getString(R.string.task_deleted_permanently), Toast.LENGTH_SHORT).show()
+
+                    // Llamada DELETE a la API
+                    try {
+                        val targetApiId = tarea.apiId ?: tarea.id.toString()
+                        com.example.todolist.api.dto.RetrofitClient.api.deleteTask(targetApiId)
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        cargarTareasPapelera()
+                        Toast.makeText(this@InterfazPapelera, getString(R.string.task_deleted_permanently), Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
             .setNegativeButton(getString(R.string.cancel), null)

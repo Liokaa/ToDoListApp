@@ -82,4 +82,6 @@
     <string name="you_are_in_trash">タスクのゴミ箱にいます</string>
     <string name="reminder_default_btn">リマインダー：1日前 (デフォルト) ⏰</string>
     <string name="reminder_custom_btn">カスタムリマインダー ⏰</string>
+    <string name="category_already_exists">この名前のカテゴリはすでに存在します</string>
+    <string name="task_already_exists">このタイトルのタスクはすでに存在します</string>
 </resources>
