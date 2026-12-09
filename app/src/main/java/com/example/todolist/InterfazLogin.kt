@@ -14,9 +14,92 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class InterfazLogin : AppCompatActivity() {
+/* Sensores */
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import androidx.appcompat.app.AlertDialog
+import kotlin.math.sqrt
+
+
+class InterfazLogin : AppCompatActivity(), SensorEventListener {
+    private lateinit var sensorManager: SensorManager
+    private var accelerometer: Sensor? = null
+    private var lastShakeTime = 0L
+    private val shakeThreshold = 25f
+
+    override fun onResume() {
+        super.onResume()
+
+        accelerometer?.let {
+            sensorManager.registerListener(
+                this,
+                it,
+                SensorManager.SENSOR_DELAY_UI
+            )
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(this)
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        event?.let {
+
+            val x = it.values[0]
+            val y = it.values[1]
+            val z = it.values[2]
+
+            val acceleration = sqrt(
+                x * x + y * y + z * z
+            )
+
+            val currentTime = System.currentTimeMillis()
+
+            if (
+                acceleration > shakeThreshold &&
+                currentTime - lastShakeTime > 1000
+            ) {
+                lastShakeTime = currentTime
+
+                showShakeConfirmation()
+            }
+        }
+    }
+
+    private fun showShakeConfirmation() {
+
+        AlertDialog.Builder(this)
+            .setTitle("¡Movimiento detectado!")
+            .setMessage(
+                "¿Deseas completar la tarea seleccionada?"
+            )
+            .setPositiveButton("Completar") { _, _ ->
+
+                // Actualizar la tarea en Room
+                // mediante tu TaskRepository.
+
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    override fun onAccuracyChanged(
+        sensor: Sensor?,
+        accuracy: Int
+    ) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+
+        accelerometer = sensorManager.getDefaultSensor(
+            Sensor.TYPE_ACCELEROMETER
+        )
 
         // VERIFICACIÓN DE AUTO-LOGIN
         // Si el usuario ya tiene sesión activa, lo mandamos directo a la pantalla principal
