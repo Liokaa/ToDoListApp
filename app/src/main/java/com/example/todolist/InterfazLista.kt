@@ -366,16 +366,36 @@ class InterfazLista : AppCompatActivity() {
                 fechaSeleccionada = String.format("%02d/%02d/%d", cal.get(Calendar.DAY_OF_MONTH), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.YEAR))
             }
 
-            guardarTareaEnRoom(
-                tareaParaEditar = tareaParaEditar,
-                titulo = titulo,
-                descripcion = descripcion,
-                fecha = fechaSeleccionada,
-                categoria = categoriaElegida,
-                estado = estadoElegido,
-                recordatorioMillis = recordatorioCustomMillis
-            )
-            alertDialog.dismiss()
+            lifecycleScope.launch(Dispatchers.IO) {
+                val tareasExistentes = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
+                val esDuplicado = if (tareaParaEditar == null) {
+                    tareasExistentes.any { it.titulo.equals(titulo, ignoreCase = true) }
+                } else {
+                    tareasExistentes.any { it.id != tareaParaEditar.id && it.titulo.equals(titulo, ignoreCase = true) }
+                }
+
+                if (esDuplicado) {
+                    withContext(Dispatchers.Main) {
+                        inputTitulo.error = getString(R.string.task_already_exists)
+                        inputTitulo.requestFocus()
+                    }
+                    return@launch
+                }
+
+                guardarTareaEnRoom(
+                    tareaParaEditar = tareaParaEditar,
+                    titulo = titulo,
+                    descripcion = descripcion,
+                    fecha = fechaSeleccionada,
+                    categoria = categoriaElegida,
+                    estado = estadoElegido,
+                    recordatorioMillis = recordatorioCustomMillis
+                )
+
+                withContext(Dispatchers.Main) {
+                    alertDialog.dismiss()
+                }
+            }
         }
     }
 

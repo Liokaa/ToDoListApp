@@ -82,4 +82,6 @@
     <string name="you_are_in_trash">Estás en la Papelera de tareas</string>
     <string name="reminder_default_btn">Recordatorio: 1 día antes (Predeterminado) ⏰</string>
     <string name="reminder_custom_btn">Recordatorio Personalizado ⏰</string>
+    <string name="category_already_exists">Ya existe una categoría con este nombre</string>
+    <string name="task_already_exists">Ya existe una tarea con este título</string>
 </resources>

@@ -158,22 +158,29 @@ class InterfazCategoria : AppCompatActivity() {
 
             lifecycleScope.launch {
                 val existentes = db.categoriaDao().obtenerTodasDeUsuario(idUsuarioLogueado)
-                val colorUsado = existentes.any { it.colorHex.equals(colorHexSeleccionado, ignoreCase = true) }
+                val nombreExiste = existentes.any { it.nombre.equals(nombre, ignoreCase = true) }
+                if (nombreExiste) {
+                    etNombre.error = getString(R.string.category_already_exists)
+                    etNombre.requestFocus()
+                    return@launch
+                }
 
+                val colorUsado = existentes.any { it.colorHex.equals(colorHexSeleccionado, ignoreCase = true) }
                 if (colorUsado) {
                     Toast.makeText(this@InterfazCategoria, getString(R.string.color_already_used), Toast.LENGTH_LONG).show()
-                } else {
-                    val nuevaCat = Categoria(
-                        usuarioId = idUsuarioLogueado,
-                        nombre = nombre,
-                        descripcion = descripcion,
-                        colorHex = colorHexSeleccionado
-                    )
-                    db.categoriaDao().insertar(nuevaCat)
-                    Toast.makeText(this@InterfazCategoria, getString(R.string.category_created, nombre), Toast.LENGTH_SHORT).show()
-                    cargarCategorias()
-                    alertDialog.dismiss()
+                    return@launch
                 }
+
+                val nuevaCat = Categoria(
+                    usuarioId = idUsuarioLogueado,
+                    nombre = nombre,
+                    descripcion = descripcion,
+                    colorHex = colorHexSeleccionado
+                )
+                db.categoriaDao().insertar(nuevaCat)
+                Toast.makeText(this@InterfazCategoria, getString(R.string.category_created, nombre), Toast.LENGTH_SHORT).show()
+                cargarCategorias()
+                alertDialog.dismiss()
             }
         }
     }
@@ -222,23 +229,32 @@ class InterfazCategoria : AppCompatActivity() {
 
             lifecycleScope.launch {
                 val existentes = db.categoriaDao().obtenerTodasDeUsuario(idUsuarioLogueado)
+                val nombreExisteEnOtra = existentes.any {
+                    it.id != categoria.id && it.nombre.equals(nuevoNombre, ignoreCase = true)
+                }
+                if (nombreExisteEnOtra) {
+                    etNombre.error = getString(R.string.category_already_exists)
+                    etNombre.requestFocus()
+                    return@launch
+                }
+
                 val colorUsadoPorOtra = existentes.any {
                     it.id != categoria.id && it.colorHex.equals(colorHexSeleccionado, ignoreCase = true)
                 }
-
                 if (colorUsadoPorOtra) {
                     Toast.makeText(this@InterfazCategoria, getString(R.string.color_belongs_to_other), Toast.LENGTH_LONG).show()
-                } else {
-                    val catActualizada = categoria.copy(
-                        nombre = nuevoNombre,
-                        descripcion = nuevaDesc,
-                        colorHex = colorHexSeleccionado
-                    )
-                    db.categoriaDao().actualizar(catActualizada)
-                    cargarCategorias()
-                    Toast.makeText(this@InterfazCategoria, getString(R.string.category_updated), Toast.LENGTH_SHORT).show()
-                    alertDialog.dismiss()
+                    return@launch
                 }
+
+                val catActualizada = categoria.copy(
+                    nombre = nuevoNombre,
+                    descripcion = nuevaDesc,
+                    colorHex = colorHexSeleccionado
+                )
+                db.categoriaDao().actualizar(catActualizada)
+                cargarCategorias()
+                Toast.makeText(this@InterfazCategoria, getString(R.string.category_updated), Toast.LENGTH_SHORT).show()
+                alertDialog.dismiss()
             }
         }
     }
