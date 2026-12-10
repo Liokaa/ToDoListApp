@@ -8,7 +8,7 @@ Aplicación avanzada de gestión de tareas (ToDoList) desarrollada en Kotlin par
 
 1. **Gestión Completa de Tareas**:
    - Crear, consultar, editar, completar y eliminar tareas de forma fluida.
-   - Categorización de tareas y papelera de reciclaje con restauración.
+   - Categorización de tareas y papelera  de reciclaje con restauración.
 2. **Persistencia Local (Room Database)**:
    - Base de datos relacional local con entidades (`Usuario`, `Tarea`, `Categoria`) y DAOs optimizados.
    - Los datos y la sesión del usuario sobreviven al cierre y reinicio de la aplicación.
