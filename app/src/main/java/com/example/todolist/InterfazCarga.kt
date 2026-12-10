@@ -1,5 +1,6 @@
 package com.example.todolist
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -13,18 +14,20 @@ import kotlinx.coroutines.launch
 
 class InterfazCarga : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 📌 Aplicar el tema guardado de forma síncrona ANTES de setContentView para evitar parpadeos
+        val syncPrefs = getSharedPreferences("user_settings_sync", Context.MODE_PRIVATE)
+        val isDark = syncPrefs.getBoolean("dark_mode", false)
+        val targetMode = if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
+            AppCompatDelegate.setDefaultNightMode(targetMode)
+        }
+
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_interfaz_carga)
 
         val settingsDataStore = SettingsDataStore(this)
         lifecycleScope.launch {
-            val isDark = settingsDataStore.darkModeFlow.first()
             val langCode = settingsDataStore.languageFlow.first()
-
-            val targetMode = if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
-                AppCompatDelegate.setDefaultNightMode(targetMode)
-            }
 
             val currentLocales = AppCompatDelegate.getApplicationLocales()
             if (currentLocales.toLanguageTags() != langCode && langCode.isNotEmpty()) {

@@ -7,6 +7,7 @@ import android.widget.CalendarView
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
@@ -19,7 +20,14 @@ import database.AppDatabase
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
-class InterfazCalendario : AppCompatActivity() {
+// Sensores físicos
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import kotlin.math.sqrt
+
+class InterfazCalendario : AppCompatActivity(), SensorEventListener {
 
     private lateinit var db: AppDatabase
     private lateinit var rvTareas: RecyclerView
@@ -31,9 +39,89 @@ class InterfazCalendario : AppCompatActivity() {
     private var fechaFiltroActual: String = ""
     private var idUsuarioLogueado: Int = -1
 
+    // Variables de sensores
+    private lateinit var sensorManager: SensorManager
+    private var accelerometer: Sensor? = null
+    private var proximitySensor: Sensor? = null
+    private var lastShakeTime = 0L
+    private var lastProximityTime = 0L
+    private val shakeThreshold = 25f
+
+    override fun onResume() {
+        super.onResume()
+        accelerometer?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        }
+        proximitySensor?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+        cargarTareasPorFecha(fechaFiltroActual)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(this)
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        event?.let {
+            when (it.sensor.type) {
+                Sensor.TYPE_ACCELEROMETER -> {
+                    val x = it.values[0]
+                    val y = it.values[1]
+                    val z = it.values[2]
+                    val acceleration = sqrt(x * x + y * y + z * z)
+                    val currentTime = System.currentTimeMillis()
+                    if (acceleration > shakeThreshold && currentTime - lastShakeTime > 1000) {
+                        lastShakeTime = currentTime
+                        showShakeConfirmation()
+                    }
+                }
+                Sensor.TYPE_PROXIMITY -> {
+                    val distance = it.values[0]
+                    if (distance < (proximitySensor?.maximumRange ?: 5f)) {
+                        val currentTime = System.currentTimeMillis()
+                        if (currentTime - lastProximityTime > 3000) {
+                            lastProximityTime = currentTime
+                            Toast.makeText(this, "¡Sensor de proximidad activo en Calendario!", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showShakeConfirmation() {
+        AlertDialog.Builder(this)
+            .setTitle("¡Movimiento detectado (Agitar)!")
+            .setMessage("¿Deseas marcar la primera tarea de esta fecha como completada?")
+            .setPositiveButton("Completar") { _, _ ->
+                lifecycleScope.launch {
+                    if (idUsuarioLogueado != -1) {
+                        val tareas = db.tareaDao().obtenerPorFecha(idUsuarioLogueado, fechaFiltroActual)
+                        if (tareas.isNotEmpty()) {
+                            val primera = tareas.first().copy(completada = true)
+                            db.tareaDao().actualizarTarea(primera)
+                            cargarTareasPorFecha(fechaFiltroActual)
+                            Toast.makeText(this@InterfazCalendario, "¡Tarea completada agitando!", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_interfaz_calendario)
+
+        // Inicializar sensores
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        proximitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
 
         db = AppDatabase.getDatabase(this)
 
@@ -105,11 +193,6 @@ class InterfazCalendario : AppCompatActivity() {
             cargarTareasPorFecha(fechaFiltroActual)
         }
 
-        cargarTareasPorFecha(fechaFiltroActual)
-    }
-
-    override fun onResume() {
-        super.onResume()
         cargarTareasPorFecha(fechaFiltroActual)
     }
 

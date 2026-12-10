@@ -35,11 +35,15 @@ class SettingsDataStore(private val context: Context) {
         prefs[KEY_LANGUAGE] ?: "es"
     }
 
-    // Guardar selección de modo oscuro
+    // Guardar selección de modo oscuro (en DataStore y caché síncrona para inicio instantáneo)
     suspend fun saveDarkMode(isDark: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_DARK_MODE] = isDark
         }
+        context.getSharedPreferences("user_settings_sync", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("dark_mode", isDark)
+            .apply()
     }
 
     // Guardar preferencia de notificaciones

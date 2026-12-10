@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-//Sensores físicos (Acelerómetro y Luz)
+// 📌 Sensores físicos (Acelerómetro y Proximidad)
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -57,12 +57,14 @@ class InterfazLista : AppCompatActivity(), SensorEventListener {
     private lateinit var etBuscar: EditText
 
     private var idUsuarioLogueado: Int = -1
+    private var tareaSeleccionada: Tarea? = null // 👈 Tarea seleccionada para borrar al agitar
 
-    // Variables para los sensores
+    // 📌 Variables de sensores
     private lateinit var sensorManager: SensorManager
     private var accelerometer: Sensor? = null
-    private var lightSensor: Sensor? = null
+    private var proximitySensor: Sensor? = null
     private var lastShakeTime = 0L
+    private var lastProximityTime = 0L
     private val shakeThreshold = 25f
 
     override fun onResume() {
@@ -70,7 +72,7 @@ class InterfazLista : AppCompatActivity(), SensorEventListener {
         accelerometer?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
-        lightSensor?.let {
+        proximitySensor?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
         cargarTareas()
@@ -90,41 +92,31 @@ class InterfazLista : AppCompatActivity(), SensorEventListener {
                     val z = it.values[2]
                     val acceleration = sqrt(x * x + y * y + z * z)
                     val currentTime = System.currentTimeMillis()
+
+                    // 1️⃣ Agitar para eliminar tarea seleccionada
                     if (acceleration > shakeThreshold && currentTime - lastShakeTime > 1000) {
                         lastShakeTime = currentTime
-                        showShakeConfirmation()
+                        tareaSeleccionada?.let { tarea ->
+                            moverAPapelera(tarea)
+                            tareaSeleccionada = null
+                            Toast.makeText(this@InterfazLista, "¡Tarea eliminada agitando el teléfono!", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
-                Sensor.TYPE_LIGHT -> {
-                    val lux = it.values[0]
-                    // Lectura del sensor de luz ambiental
-                }
-            }
-        }
-    }
-
-    private fun showShakeConfirmation() {
-        AlertDialog.Builder(this)
-            .setTitle("¡Movimiento detectado (Agitar)!")
-            .setMessage("¿Deseas marcar tu primera tarea como completada?")
-            .setPositiveButton("Completar") { _, _ ->
-                lifecycleScope.launch(Dispatchers.IO) {
-                    if (idUsuarioLogueado != -1) {
-                        val tareas = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
-                        if (tareas.isNotEmpty()) {
-                            val primera = tareas.first().copy(completada = true)
-                            db.tareaDao().actualizarTarea(primera)
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(this@InterfazLista, "¡Tarea completada agitando el teléfono!", Toast.LENGTH_SHORT).show()
-                                val nuevasTareas = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
-                                adapter.actualizarLista(nuevasTareas)
-                            }
+                Sensor.TYPE_PROXIMITY -> {
+                    val distance = it.values[0]
+                    // 2️⃣ Pasar la mano por el sensor de proximidad para abrir nueva tarea
+                    if (distance < (proximitySensor?.maximumRange ?: 5f)) {
+                        val currentTime = System.currentTimeMillis()
+                        if (currentTime - lastProximityTime > 3000) {
+                            lastProximityTime = currentTime
+                            Toast.makeText(this, "¡Mano detectada! Abriendo nueva tarea...", Toast.LENGTH_SHORT).show()
+                            mostrarDialogoTarea()
                         }
                     }
                 }
             }
-            .setNegativeButton("Cancelar", null)
-            .show()
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -133,10 +125,10 @@ class InterfazLista : AppCompatActivity(), SensorEventListener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_interfaz_lista)
 
-        // Inicializar el administrador de sensores
+        // 📌 Inicializar sensores
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
+        proximitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
 
         solicitarPermisoNotificaciones()
 
@@ -168,7 +160,9 @@ class InterfazLista : AppCompatActivity(), SensorEventListener {
                 moverAPapelera(tarea)
             },
             onItemClicked = { tarea ->
-                mostrarDialogoTarea(tareaParaEditar = tarea)
+                // 👈 Seleccionar tarea para borrar al agitar
+                tareaSeleccionada = tarea
+                Toast.makeText(this, "Seleccionada: '${tarea.titulo}'. ¡Agita para eliminar!", Toast.LENGTH_SHORT).show()
             }
         )
         rvTareas.adapter = adapter
