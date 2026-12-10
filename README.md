@@ -38,3 +38,10 @@ El proyecto sigue principios de arquitectura limpia y separación de responsabil
 3. Sincroniza el proyecto con Gradle (`Sync Project with Gradle Files`).
 4. Conecta un dispositivo Android físico o inicia un Emulador con soporte para API 24 o superior.
 5. Ejecuta la aplicación (`Run 'app'`).
+
+---
+
+##  Conclusiones de equipo
+Trabajar en este proyecto nos enseñó a entender y el como trabajar en el entorno de desarrollo de android studio para crear una aplicación (To do list) en el ecosistema Android. Llegó a ser complicado y confuso en varias ocasiones debido a que también tuvimos que aprender un lenguaje (kotlin) y una metodología diferente a la que estamos acostumbrados para lograrlo, además de entender como usar una API para una app de forma local.
+
+Consideramos que fue grato el aprendizaje que obtuvimos este cuatrimestre, ahora gracias a lo aprendido, estaremos listos si se nos presenta una situación en donde debamos de crear una app movil.
