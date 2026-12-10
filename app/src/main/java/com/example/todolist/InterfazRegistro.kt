@@ -59,10 +59,13 @@ class InterfazRegistro : AppCompatActivity() {
                         usuarioCreadoApi = response.body()
                     }
                 } catch (e: Exception) {
-                    Log.e("API_ERROR", "API no disponible o desconectada", e)
+                    Log.e("API_ERROR", "API no disponible o sin conexión", e)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@InterfazRegistro, "Modo offline: Registrado en base local", Toast.LENGTH_SHORT).show()
+                    }
                 }
 
-                // Registrar el usuario localmente en Room independientemente de la respuesta de la API
+                // Registrar el usuario localmente en Room
                 val nuevoUsuarioLocal = Usuario(
                     id = 0,
                     usuario = nombreInput,
