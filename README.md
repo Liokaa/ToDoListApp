@@ -1,4 +1,4 @@
-# ToDoListApp 📱📝
+# ToDoListApp
 
 Aplicación avanzada de gestión de tareas (ToDoList) desarrollada en Kotlin para Android, implementando arquitectura limpia, persistencia local con Room, preferencias asíncronas con DataStore, consumo de servicios web con Retrofit, internacionalización (Español, Inglés, Japonés), y soporte para múltiples sensores físicos (Acelerómetro y Sensor de Luz).
 
