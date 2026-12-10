@@ -37,13 +37,14 @@ class InterfazRegistro : AppCompatActivity() {
             val contrasenaInput = etContrasena.text.toString().trim()
 
             if (nombreInput.isEmpty() || correoInput.isEmpty() || contrasenaInput.isEmpty()) {
-                Toast.makeText(this, "Por favor completa todos los campos", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.name_cannot_be_empty), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
             lifecycleScope.launch(Dispatchers.IO) {
+                var usuarioCreadoApi: com.example.todolist.api.dto.User? = null
+
                 try {
-                    // 1. Crear el objeto DTO (CreateUser) con URL válida por si el servidor la valida
                     val createUserDto = CreateUser(
                         name = nombreInput,
                         email = correoInput,
@@ -51,64 +52,41 @@ class InterfazRegistro : AppCompatActivity() {
                         photoUrl = "https://example.com/photo.png"
                     )
 
-                    // 2. Hacer la petición POST a la API mediante Retrofit
                     val response = RetrofitClient.api.createUser(createUserDto)
-
                     if (response.isSuccessful) {
-                        val usuarioCreadoApi = response.body()
-
-                        // 3. Registrar también el usuario en la base de datos local (Room)
-                        val nuevoUsuarioLocal = Usuario(
-                            id = 0,
-                            usuario = nombreInput,
-                            correo = correoInput,
-                            contrasena = contrasenaInput
-                        )
-                        val idGenerado = db.usuarioDao().registrarUsuario(nuevoUsuarioLocal).toInt()
-
-                        // 4. Guardar la sesión localmente y el ID asignado por la API
-                        val prefs = getSharedPreferences("MiSesionApp", Context.MODE_PRIVATE)
-                        prefs.edit()
-                            .putInt("ID_USUARIO_LOGUEADO", idGenerado)
-                            .putString("API_USER_ID", usuarioCreadoApi?.id)
-                            .apply()
-
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                this@InterfazRegistro,
-                                "¡Cuenta creada exitosamente (${usuarioCreadoApi?.name ?: nombreInput})!",
-                                Toast.LENGTH_SHORT
-                            ).show()
-
-                            // 5. Entrar directo a la lista principal
-                            val intent = Intent(this@InterfazRegistro, InterfazLista::class.java).apply {
-                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                            }
-                            startActivity(intent)
-                            finish()
-                        }
-                    } else {
-                        // Obtener el cuerpo exacto del error devuelto por la API
-                        val errorBody = response.errorBody()?.string() ?: "Sin detalle"
-                        Log.e("API_ERROR", "Código: ${response.code()}, Respuesta: $errorBody")
-
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                this@InterfazRegistro,
-                                "Error API (${response.code()}): $errorBody",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
+                        usuarioCreadoApi = response.body()
                     }
                 } catch (e: Exception) {
-                    Log.e("API_ERROR", "Excepción al conectar", e)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            this@InterfazRegistro,
-                            "Error de conexión con la API: ${e.message}",
-                            Toast.LENGTH_LONG
-                        ).show()
+                    Log.e("API_ERROR", "API no disponible o desconectada", e)
+                }
+
+                // Registrar el usuario localmente en Room independientemente de la respuesta de la API
+                val nuevoUsuarioLocal = Usuario(
+                    id = 0,
+                    usuario = nombreInput,
+                    correo = correoInput,
+                    contrasena = contrasenaInput
+                )
+                val idGenerado = db.usuarioDao().registrarUsuario(nuevoUsuarioLocal).toInt()
+
+                val prefs = getSharedPreferences("MiSesionApp", Context.MODE_PRIVATE)
+                prefs.edit()
+                    .putInt("ID_USUARIO_LOGUEADO", idGenerado)
+                    .putString("API_USER_ID", usuarioCreadoApi?.id ?: idGenerado.toString())
+                    .apply()
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        this@InterfazRegistro,
+                        "¡Cuenta creada exitosamente (${usuarioCreadoApi?.name ?: nombreInput})!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    val intent = Intent(this@InterfazRegistro, InterfazLista::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     }
+                    startActivity(intent)
+                    finish()
                 }
             }
         }
