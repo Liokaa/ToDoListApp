@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import database.Categoria
 
 class CategoriaAdapter(
     private var listaCategorias: List<Categoria>,

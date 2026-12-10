@@ -34,12 +34,21 @@ import com.google.android.material.navigation.NavigationView
 import com.example.todolist.api.dto.CreateTask
 import com.example.todolist.api.dto.RetrofitClient
 import com.example.todolist.api.dto.UpdateTask
+import database.AppDatabase
+import database.Tarea
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-class InterfazLista : AppCompatActivity() {
+//Sensores físicos (Acelerómetro y Luz)
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import kotlin.math.sqrt
+
+class InterfazLista : AppCompatActivity(), SensorEventListener {
 
     private lateinit var db: AppDatabase
     private lateinit var rvTareas: RecyclerView
@@ -49,9 +58,85 @@ class InterfazLista : AppCompatActivity() {
 
     private var idUsuarioLogueado: Int = -1
 
+    // Variables para los sensores
+    private lateinit var sensorManager: SensorManager
+    private var accelerometer: Sensor? = null
+    private var lightSensor: Sensor? = null
+    private var lastShakeTime = 0L
+    private val shakeThreshold = 25f
+
+    override fun onResume() {
+        super.onResume()
+        accelerometer?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        }
+        lightSensor?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+        cargarTareas()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(this)
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        event?.let {
+            when (it.sensor.type) {
+                Sensor.TYPE_ACCELEROMETER -> {
+                    val x = it.values[0]
+                    val y = it.values[1]
+                    val z = it.values[2]
+                    val acceleration = sqrt(x * x + y * y + z * z)
+                    val currentTime = System.currentTimeMillis()
+                    if (acceleration > shakeThreshold && currentTime - lastShakeTime > 1000) {
+                        lastShakeTime = currentTime
+                        showShakeConfirmation()
+                    }
+                }
+                Sensor.TYPE_LIGHT -> {
+                    val lux = it.values[0]
+                    // Lectura del sensor de luz ambiental
+                }
+            }
+        }
+    }
+
+    private fun showShakeConfirmation() {
+        AlertDialog.Builder(this)
+            .setTitle("¡Movimiento detectado (Agitar)!")
+            .setMessage("¿Deseas marcar tu primera tarea como completada?")
+            .setPositiveButton("Completar") { _, _ ->
+                lifecycleScope.launch(Dispatchers.IO) {
+                    if (idUsuarioLogueado != -1) {
+                        val tareas = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
+                        if (tareas.isNotEmpty()) {
+                            val primera = tareas.first().copy(completada = true)
+                            db.tareaDao().actualizarTarea(primera)
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(this@InterfazLista, "¡Tarea completada agitando el teléfono!", Toast.LENGTH_SHORT).show()
+                                val nuevasTareas = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
+                                adapter.actualizarLista(nuevasTareas)
+                            }
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_interfaz_lista)
+
+        // Inicializar el administrador de sensores
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
 
         solicitarPermisoNotificaciones()
 
@@ -130,11 +215,6 @@ class InterfazLista : AppCompatActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        cargarTareas()
-    }
-
     private fun cargarTareas() {
         lifecycleScope.launch {
             if (idUsuarioLogueado != -1) {
@@ -168,7 +248,6 @@ class InterfazLista : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             db.tareaDao().actualizarTarea(tarea)
 
-            // Actualizar estado en la API mediante PATCH
             try {
                 val targetApiId = tarea.apiId ?: tarea.id.toString()
                 val updateTaskDto = UpdateTask(
@@ -193,7 +272,6 @@ class InterfazLista : AppCompatActivity() {
             db.tareaDao().actualizarTarea(tareaEnPapelera)
             NotificationScheduler.cancelarNotificacion(this@InterfazLista, tarea.id)
 
-            // Eliminar de la API mediante DELETE al mover a la papelera
             try {
                 val targetApiId = tarea.apiId ?: tarea.id.toString()
                 RetrofitClient.api.deleteTask(targetApiId)
@@ -227,7 +305,6 @@ class InterfazLista : AppCompatActivity() {
             setText(tareaParaEditar?.descripcion ?: "")
         }
 
-        // Selector de fecha de la tarea
         var fechaSeleccionada = tareaParaEditar?.fecha ?: ""
         val btnFecha = Button(this).apply {
             text = if (fechaSeleccionada.isEmpty()) getString(R.string.select_date) else "${getString(R.string.select_date)}: $fechaSeleccionada"
@@ -248,7 +325,6 @@ class InterfazLista : AppCompatActivity() {
             datePicker.show()
         }
 
-        // Selector de Recordatorio Personalizado traducido
         var recordatorioCustomMillis: Long = tareaParaEditar?.recordatorioMillis ?: 0L
         val btnCustomReminder = Button(this).apply {
             text = if (recordatorioCustomMillis > 0L) {
@@ -285,7 +361,6 @@ class InterfazLista : AppCompatActivity() {
             datePicker.show()
         }
 
-        // Selector de Categoría
         val tvCategoriaLabel = TextView(this).apply {
             text = getString(R.string.category_label)
             textSize = 14f
@@ -293,7 +368,6 @@ class InterfazLista : AppCompatActivity() {
         }
         val spinnerCategoria = Spinner(this)
 
-        // Selector de Estado
         val tvEstadoLabel = TextView(this).apply {
             text = getString(R.string.status_label)
             textSize = 14f
@@ -348,7 +422,6 @@ class InterfazLista : AppCompatActivity() {
         val alertDialog = builder.create()
         alertDialog.show()
 
-        // Sobrescribir el click listener del botón Positivo para evitar que el diálogo se cierre al haber un error
         alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val titulo = inputTitulo.text.toString().trim()
             val descripcion = inputDescripcion.text.toString().trim()
@@ -430,7 +503,6 @@ class InterfazLista : AppCompatActivity() {
                     )
                     idTareaGuardada = db.tareaDao().insertarTarea(nuevaTarea).toInt()
 
-                    // POST a la API para crear la tarea en el servidor
                     try {
                         val createTaskDto = CreateTask(
                             title = titulo,
@@ -444,14 +516,10 @@ class InterfazLista : AppCompatActivity() {
                             if (apiTask?.id != null) {
                                 val tareaConApiId = nuevaTarea.copy(id = idTareaGuardada, apiId = apiTask.id)
                                 db.tareaDao().actualizarTarea(tareaConApiId)
-                                android.util.Log.d("API_TASK", "Tarea creada exitosamente en API con ID: ${apiTask.id}")
                             }
-                        } else {
-                            val errStr = response.errorBody()?.string()
-                            android.util.Log.e("API_ERROR", "Error al crear tarea en API: Código ${response.code()}, detalle: $errStr")
                         }
                     } catch (e: Exception) {
-                        android.util.Log.e("API_ERROR", "Excepción al crear tarea en API", e)
+                        e.printStackTrace()
                     }
 
                     withContext(Dispatchers.Main) {
@@ -470,7 +538,6 @@ class InterfazLista : AppCompatActivity() {
                     db.tareaDao().actualizarTarea(tareaActualizada)
                     idTareaGuardada = tareaParaEditar.id
 
-                    // PATCH a la API para actualizar la tarea en el servidor
                     try {
                         val targetApiId = tareaParaEditar.apiId ?: tareaParaEditar.id.toString()
                         val updateTaskDto = UpdateTask(

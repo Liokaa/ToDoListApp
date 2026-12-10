@@ -19,6 +19,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.navigation.NavigationView
+import database.AppDatabase
+import database.Categoria
 import kotlinx.coroutines.launch
 
 class InterfazCategoria : AppCompatActivity() {

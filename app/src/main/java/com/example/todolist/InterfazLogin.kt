@@ -20,6 +20,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.appcompat.app.AlertDialog
+import database.AppDatabase
 import kotlin.math.sqrt
 
 

@@ -1,4 +1,4 @@
-package com.example.todolist
+package database
 
 import androidx.room.Dao
 import androidx.room.Delete
