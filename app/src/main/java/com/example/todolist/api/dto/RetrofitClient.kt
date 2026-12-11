@@ -12,10 +12,10 @@ import retrofit2.converter.gson.GsonConverterFactory
 object RetrofitClient {
     // Variable para pausar (false) o activar (true) la conexión con la API
     // Se mantiene todo el código de la app intacto sin realizar llamadas de red de fondo
-    var isApiEnabled: Boolean = false
+    var isApiEnabled: Boolean = true
 
     // La BASE_URL debe apuntar al dominio raíz de la API y terminar con '/'
-    private const val BASE_URL = "http://192.168.3.209:3000/"
+    private const val BASE_URL = "http://192.168.0.101:3000/"
 
     private val offlineInterceptor = Interceptor { chain ->
         if (!isApiEnabled) {
