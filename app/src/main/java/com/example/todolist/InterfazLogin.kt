@@ -21,6 +21,7 @@ class InterfazLogin : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         // VERIFICACIÓN DE AUTO-LOGIN
+        // Si el usuario ya tiene sesión activa, lo mandamos directo a la pantalla principal
         val prefs = getSharedPreferences("MiSesionApp", Context.MODE_PRIVATE)
         val idUsuarioLogueado = prefs.getInt("ID_USUARIO_LOGUEADO", -1)
 
@@ -52,24 +53,52 @@ class InterfazLogin : AppCompatActivity() {
             }
 
             lifecycleScope.launch(Dispatchers.IO) {
-                val usuarioEncontrado = db.usuarioDao().login(userOrEmail, pass)
-                if (usuarioEncontrado != null) {
-                    var apiUserId = prefs.getString("API_USER_ID", null)
-                    if (apiUserId == null) {
-                        try {
-                            val usersResponse = com.example.todolist.api.dto.RetrofitClient.api.getUsers()
-                            if (usersResponse.isSuccessful) {
-                                val apiUser = usersResponse.body()?.find {
-                                    it.email.equals(usuarioEncontrado.correo, ignoreCase = true) ||
-                                            it.name.equals(usuarioEncontrado.usuario, ignoreCase = true)
-                                }
-                                apiUserId = apiUser?.id
-                            }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
+                var usuarioEncontrado = db.usuarioDao().login(userOrEmail, pass)
+                var apiUserId = prefs.getString("API_USER_ID", null)
 
+                // Si no existe en la BD local (por ejemplo tras desinstalar y reinstalar la app)
+                if (usuarioEncontrado == null) {
+                    try {
+                        val usersResponse = com.example.todolist.api.dto.RetrofitClient.api.getUsers()
+                        if (usersResponse.isSuccessful) {
+                            val apiUser = usersResponse.body()?.find {
+                                it.email.equals(userOrEmail, ignoreCase = true) ||
+                                        it.name.equals(userOrEmail, ignoreCase = true)
+                            }
+
+                            if (apiUser != null) {
+                                // Restaurar el usuario en la base de datos local Room
+                                val nuevoUsuarioLocal = database.Usuario(
+                                    id = 0,
+                                    usuario = apiUser.name,
+                                    correo = apiUser.email,
+                                    contrasena = pass
+                                )
+                                val idGenerado = db.usuarioDao().registrarUsuario(nuevoUsuarioLocal).toInt()
+                                usuarioEncontrado = db.usuarioDao().obtenerPorId(idGenerado)
+                                apiUserId = apiUser.id
+                            }
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                } else if (apiUserId == null) {
+                    try {
+                        val usersResponse = com.example.todolist.api.dto.RetrofitClient.api.getUsers()
+                        if (usersResponse.isSuccessful) {
+                            val apiUser = usersResponse.body()?.find {
+                                it.email.equals(usuarioEncontrado.correo, ignoreCase = true) ||
+                                        it.name.equals(usuarioEncontrado.usuario, ignoreCase = true)
+                            }
+                            apiUserId = apiUser?.id
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+
+                if (usuarioEncontrado != null) {
+                    // 💾 GUARDAR LA SESIÓN DEL USUARIO Y SU API_USER_ID
                     val editor = prefs.edit().putInt("ID_USUARIO_LOGUEADO", usuarioEncontrado.id)
                     if (apiUserId != null) {
                         editor.putString("API_USER_ID", apiUserId)

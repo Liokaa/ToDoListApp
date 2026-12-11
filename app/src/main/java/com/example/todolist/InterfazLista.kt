@@ -210,10 +210,47 @@ class InterfazLista : AppCompatActivity(), SensorEventListener {
     }
 
     private fun cargarTareas() {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             if (idUsuarioLogueado != -1) {
-                val tareasActivas = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
-                adapter.actualizarLista(tareasActivas)
+                var tareasActivas = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
+
+                // Si no hay tareas en Room (por ejemplo tras reinstalar la app), sincronizamos las tareas de la API
+                if (tareasActivas.isEmpty()) {
+                    try {
+                        val prefs = getSharedPreferences("MiSesionApp", Context.MODE_PRIVATE)
+                        val apiUserId = prefs.getString("API_USER_ID", null)
+
+                        val response = RetrofitClient.api.getTasks()
+                        if (response.isSuccessful) {
+                            val apiTasks = response.body()?.filter {
+                                apiUserId == null || it.userId == apiUserId
+                            } ?: emptyList()
+
+                            for (taskDto in apiTasks) {
+                                val nuevaTareaLocal = Tarea(
+                                    id = 0,
+                                    usuarioId = idUsuarioLogueado,
+                                    titulo = taskDto.title,
+                                    descripcion = taskDto.description ?: "",
+                                    fecha = "",
+                                    categoria = "General",
+                                    estado = if (taskDto.completed) "COMPLETADA" else "PENDIENTE",
+                                    completada = taskDto.completed,
+                                    enPapelera = false,
+                                    apiId = taskDto.id
+                                )
+                                db.tareaDao().insertarTarea(nuevaTareaLocal)
+                            }
+                            tareasActivas = db.tareaDao().obtenerTodasActivasDeUsuario(idUsuarioLogueado)
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+
+                withContext(Dispatchers.Main) {
+                    adapter.actualizarLista(tareasActivas)
+                }
             }
         }
     }

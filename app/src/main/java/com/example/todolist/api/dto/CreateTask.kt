@@ -1,10 +1,14 @@
 package com.example.todolist.api.dto
 
+import androidx.annotation.Keep
+import com.google.gson.annotations.SerializedName
+
+@Keep
 data class CreateTask(
-    val title: String,
-    val description: String? = null,
-    val completed: Boolean = false,
-    val groupId: String? = null,
-    val assigneeIds: List<String>? = null,
-    val userId: String? = null
+    @SerializedName("title") val title: String,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("completed") val completed: Boolean = false,
+    @SerializedName("groupId") val groupId: String? = null,
+    @SerializedName("assigneeIds") val assigneeIds: List<String>? = null,
+    @SerializedName("userId") val userId: String? = null
 )
