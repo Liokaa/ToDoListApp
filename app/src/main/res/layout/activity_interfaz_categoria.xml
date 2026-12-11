@@ -53,7 +53,7 @@
                 android:layout_height="48dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                app:srcCompat="?attr/selectableItemBackgroundBorderless"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_usuario"
                 android:contentDescription="Perfil de usuario"
                 app:tint="#FFFFFF"/>
@@ -87,7 +87,7 @@
                 android:layout_marginStart="12dp"
                 android:background="@android:drawable/editbox_background_normal"
                 android:hint="@string/search_category_hint"
-                android:textColor="@color/text_main"
+                android:textColor="#333333"
                 android:textColorHint="#888888"
                 android:paddingStart="15dp"
                 android:textSize="14sp" />
