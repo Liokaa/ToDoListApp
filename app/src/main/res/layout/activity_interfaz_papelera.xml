@@ -65,7 +65,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:text="@string/search_label"
-                android:textColor="#333333"
+                android:textColor="@color/text_main"
                 android:textSize="20sp"
                 android:textStyle="bold"/>
 
@@ -87,6 +87,7 @@
                     android:hint="@string/search_trash_hint"
                     android:inputType="text"
                     android:paddingStart="8dp"
+                    android:textColor="@color/text_main"
                     android:textSize="16sp" />
 
                 <ImageView
