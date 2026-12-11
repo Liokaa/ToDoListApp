@@ -9,5 +9,5 @@
     <color name="app_bg">#121212</color>
     <color name="login_bg">#121212</color>
     <color name="card_bg">#1E1E1E</color>
-    <color name="text_main">#E2E8F0</color>
+    <color name="text_main">#FFFFFFFF</color>
 </resources>
